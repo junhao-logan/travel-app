@@ -44,4 +44,7 @@
 - 错误格式、分页、时间、ID 等约定见 `docs/architecture.md` 第 7 节。
 
 ## 常用命令
-（在 M0 搭好后补上：启动、测试、lint、类型检查、迁移、生成前端 client）
+（M0 逐项补全：测试、lint、类型检查、迁移、生成前端 client）
+- 启动本地服务：`cp .env.example .env`（第一次）然后 `docker compose up -d`；状态 `docker compose ps`；清空数据 `docker compose down -v`
+- 检查 Compose 栈：`scripts/check-compose.sh`（无 `.env` 时：`ENV_FILE=.env.example scripts/check-compose.sh`）
+- 云端线程里 Docker daemon 默认没启动：先 `nohup dockerd > /tmp/dockerd.log 2>&1 &`

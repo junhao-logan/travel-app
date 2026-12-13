@@ -7,8 +7,8 @@
 |---|---|---|
 | 后端 | Python 3.12 + FastAPI | 【已定】 |
 | 数据库 | PostgreSQL 16 + SQLAlchemy 2.0 + Alembic | 【已定】 |
-| 缓存 / 队列中间件 | Redis | 【已定】 |
-| 对象存储 | 本地 MinIO；线上 Cloudflare R2；统一用 boto3（S3 标准 API）访问（ADR-0005） | 【已定】 |
+| 缓存 / 队列中间件 | Redis（本地开发镜像 Redis 8） | 【已定】 |
+| 对象存储 | 本地 SeaweedFS（ADR-0010，替代已停止发布的 MinIO）；线上 Cloudflare R2；统一用 boto3（S3 标准 API）访问（ADR-0005） | 【已定】 |
 | 异步任务 | Celery（ADR-0003） | 【已定】 |
 | 认证 | 服务端 session（Redis）+ httpOnly cookie（ADR-0004） | 【已定】 |
 | 前端 | Next.js + React + TypeScript (strict)，自托管，只负责渲染（ADR-0006） | 【已定】 |
@@ -96,11 +96,11 @@ travel-app/
 | 路径 | 创建于 |
 |---|---|
 | `backend/`、`frontend/`（占位说明）、`.env.example`、README 启动说明 | M0 目录结构 |
-| `compose.yaml` | M0 Docker Compose |
+| `compose.yaml`（本地开发：postgres、redis、s3；backend / worker / beat 在后端骨架加入，frontend 在前端骨架加入，Logan 于 2026-12-13 确认）、`scripts/check-compose.sh` | M0 Docker Compose |
 | `backend/src/travelapp/` 分层目录、`backend/tests/` | M0 后端骨架 |
 | `backend/migrations/` | M0 Alembic 初始化 |
 | `frontend/` 内的 Next.js 项目 | M0 前端骨架 |
-| `scripts/` | M0 生成 TS client 的脚本 |
+| `scripts/` 中的生成 TS client 脚本 | M0 生成 TS client 的脚本 |
 | `infra/` | M4 部署上线 |
 
 目录在需要它的那一项里才创建，不提前建空目录。
