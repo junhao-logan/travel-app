@@ -40,3 +40,4 @@
 | 0010 | 本地开发用的 S3 兼容对象存储（替代已停止发布的 MinIO）：SeaweedFS | 已采纳 |
 | 0011 | Python 依赖管理工具：uv | 已采纳 |
 | 0012 | 结构化日志库：structlog | 已采纳 |
+| 0013 | 数据库访问方式：异步 SQLAlchemy + psycopg 3 | 已采纳 |
