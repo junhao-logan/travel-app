@@ -48,8 +48,10 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def _check_database_scheme(cls, value: SecretStr) -> SecretStr:
-        if not value.get_secret_value().startswith("postgresql://"):
-            raise ValueError("must start with postgresql://")
+        # postgres:// is what many hosting providers hand out; core/db.py
+        # turns either form into the SQLAlchemy driver URL.
+        if not value.get_secret_value().startswith(("postgresql://", "postgres://")):
+            raise ValueError("must start with postgresql:// or postgres://")
         return value
 
     @field_validator("redis_url")
