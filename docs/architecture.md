@@ -67,7 +67,7 @@ workers/       → 异步任务。
 - 分页：cursor 分页（`?cursor=...&limit=20`，limit 上限 50）
 - 时间：数据库统一存 UTC（`timestamptz`）
 - ID：对外暴露 UUID，不暴露自增 ID
-- 日志：结构化 JSON，每个请求带 request_id
+- 日志：结构化 JSON，每个请求带 request_id；用 structlog 实现（ADR-0012），业务代码只通过 `core/logging.py` 的 `get_logger()` 获取 logger
 - 配置：pydantic-settings 从环境变量读取；`.env.example` 列出所有变量
   - 【已定】只列代码实际读取的变量；新功能需要新变量时，在同一个 PR 里加进 `.env.example`，不提前列"以后可能用到"的变量
   - 【已定】变量名用行业标准名、不加前缀（如 `DATABASE_URL`、`REDIS_URL`），托管平台注入时不用改名（M0 目录结构方案中确定，为了满足 ADR-0007"同一镜像在任何平台运行"）
