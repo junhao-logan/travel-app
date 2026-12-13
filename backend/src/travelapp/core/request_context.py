@@ -9,11 +9,10 @@ import re
 import time
 import uuid
 
-import structlog
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from travelapp.core.errors import INTERNAL_ERROR_BODY
-from travelapp.core.logging import get_logger
+from travelapp.core.logging import bind_request_context, clear_request_context, get_logger
 
 REQUEST_ID_HEADER = "x-request-id"
 # Accept an upstream ID (e.g. from Cloudflare or the frontend) only if it is
@@ -43,8 +42,8 @@ class RequestContextMiddleware:
             return
 
         request_id = _request_id_from(scope)
-        structlog.contextvars.clear_contextvars()
-        structlog.contextvars.bind_contextvars(request_id=request_id)
+        clear_request_context()
+        bind_request_context(request_id=request_id)
 
         started = time.perf_counter()
         response_status = 500
@@ -76,7 +75,7 @@ class RequestContextMiddleware:
                 status=response_status,
                 duration_ms=round((time.perf_counter() - started) * 1000, 2),
             )
-            structlog.contextvars.clear_contextvars()
+            clear_request_context()
 
     @staticmethod
     async def _send_internal_error(send: Send) -> None:

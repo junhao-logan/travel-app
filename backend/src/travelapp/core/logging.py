@@ -37,7 +37,9 @@ def configure_logging(settings: Settings, stream: IO[str] | None = None) -> None
 
     renderer: Processor
     if settings.app_env == "development":
-        renderer = structlog.dev.ConsoleRenderer()
+        # plain_traceback: if `rich` is ever installed, structlog would switch to
+        # rich tracebacks, which print local variables (passwords, tokens).
+        renderer = structlog.dev.ConsoleRenderer(exception_formatter=structlog.dev.plain_traceback)
     else:
         renderer = structlog.processors.JSONRenderer()
         # Exceptions become structured data inside the JSON line. show_locals
@@ -88,3 +90,12 @@ def get_logger(name: str) -> structlog.stdlib.BoundLogger:
     """
     logger: structlog.stdlib.BoundLogger = structlog.stdlib.get_logger(name)
     return logger
+
+
+def bind_request_context(**values: str) -> None:
+    """Attach fields (e.g. request_id) to every log line of the current request/task."""
+    structlog.contextvars.bind_contextvars(**values)
+
+
+def clear_request_context() -> None:
+    structlog.contextvars.clear_contextvars()

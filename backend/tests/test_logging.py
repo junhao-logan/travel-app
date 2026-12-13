@@ -74,3 +74,15 @@ def test_development_uses_readable_output(settings: Settings) -> None:
     assert "hello" in line
     assert "photo_id" in line
     assert not line.lstrip().startswith("{")
+
+
+def test_development_exceptions_never_show_local_variables(settings: Settings) -> None:
+    stream = io.StringIO()
+    configure_logging(settings.model_copy(update={"app_env": "development"}), stream=stream)
+    try:
+        token = "local-variable-secret"  # noqa: S105
+        raise ValueError("boom" + token[:0])
+    except ValueError:
+        get_logger("travelapp.test").exception("failed")
+    assert "ValueError" in stream.getvalue()
+    assert "local-variable-secret" not in stream.getvalue()

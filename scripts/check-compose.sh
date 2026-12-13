@@ -145,8 +145,10 @@ done
 API="http://127.0.0.1:8000"
 # No healthcheck yet (GET /health is the next roadmap item): wait for uvicorn.
 for _ in $(seq 1 30); do curl -s -o /dev/null --max-time 2 "$API/" && break; sleep 1; done
-headers=$(curl -sS -D - -o /tmp/check-compose-body.json --max-time 5 "$API/compose-check-missing" || true)
-body=$(cat /tmp/check-compose-body.json 2>/dev/null || true)
+body_file=$(mktemp)
+headers=$(curl -sS -D - -o "$body_file" --max-time 5 "$API/compose-check-missing" || true)
+body=$(cat "$body_file" 2>/dev/null || true)
+rm -f "$body_file"
 if [[ "$body" == '{"error":{"code":"NOT_FOUND","message":"Not found"}}' ]]; then
   pass "unknown path returns the unified error format"
 else
@@ -161,9 +163,14 @@ fi
 out=$(compose exec -T worker celery -A travelapp.workers.celery_app inspect ping --timeout 10 2>&1 || true)
 if grep -q pong <<<"$out"; then pass "worker answers a ping through Redis"; else fail "worker answers a ping through Redis"; fi
 if grep -q "dev_only_change_me" "$ENV_FILE"; then
-  check_not "production mode refuses the example passwords" \
-    compose run --rm --no-deps -T -e APP_ENV=production backend \
-    python -c "from travelapp.core.config import Settings; Settings()"
+  # Must fail for the right reason, and the error must not print the password.
+  out=$(compose run --rm --no-deps -T -e APP_ENV=production backend \
+    python -c "from travelapp.core.config import Settings; Settings()" 2>&1 || true)
+  if grep -q "production refuses the example password" <<<"$out" && ! grep -q "dev_only_change_me" <<<"$out"; then
+    pass "production mode refuses the example passwords (without printing them)"
+  else
+    fail "production mode refuses the example passwords (without printing them)"
+  fi
 fi
 
 echo "== Data survives a restart (down without -v, then up)"
