@@ -4,8 +4,8 @@
 
 ## 当前位置
 - 阶段：v1
-- 里程碑：M0 基建（进行中：ADR 已全部确定；目录结构、`.env.example`、README 启动说明已完成）
-- 下一步：Docker Compose，一条命令启动 postgres、redis、minio、backend、worker、beat、frontend（读取根目录 `.env`，变量见 `.env.example`）
+- 里程碑：M0 基建（进行中：ADR 已全部确定；目录结构、`.env.example`、README 启动说明、Docker Compose 基础服务已完成）
+- 下一步：后端骨架（分层目录、pydantic-settings、结构化日志、统一错误处理、request_id），并把 backend、worker、beat 加进 `compose.yaml`
 
 ---
 
@@ -14,15 +14,15 @@
 ### M0 基建（不写任何业务功能）
 - [x] 确定所有"待定"的 ADR（0003–0009）
 - [x] 目录结构、`.env.example`、README 中的启动说明（含内部代号 `travelapp` 与品牌名的区别，ADR-0009）
-- [ ] Docker Compose：postgres、redis、minio、backend、worker、beat、frontend，一条命令启动
-- [ ] 后端骨架：分层目录、pydantic-settings、结构化日志、统一错误处理、request_id
+- [x] Docker Compose：postgres、redis、s3（SeaweedFS，ADR-0010），一条命令启动（backend / worker / beat 随后端骨架、frontend 随前端骨架加入 compose，Logan 于 2026-12-13 确认）
+- [ ] 后端骨架：分层目录、pydantic-settings、结构化日志、统一错误处理、request_id；backend、worker、beat 加入 `compose.yaml`
 - [ ] `GET /health`：检查数据库、Redis、对象存储的连通性
 - [ ] Alembic 初始化，跑通第一个空迁移
 - [ ] ruff + mypy strict + pytest；pre-commit 生效
 - [ ] 测试基建：独立测试数据库，每个测试自动回滚
 - [ ] GitHub Actions CI：lint、类型检查、测试、依赖扫描
 - [ ] GitHub 上 `main` 分支开启保护：必须走 PR，CI 通过才能合并
-- [ ] 前端骨架：Next.js + React + TS strict + ESLint/Prettier（ADR-0006），能调用 `/health`，移动端布局基础
+- [ ] 前端骨架：Next.js + React + TS strict + ESLint/Prettier（ADR-0006），能调用 `/health`，移动端布局基础；frontend 加入 `compose.yaml`
 - [ ] 根据 OpenAPI 生成 TS client 的脚本
 - [ ] 补全 `CLAUDE.md` 的"常用命令"
 

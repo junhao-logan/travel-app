@@ -36,7 +36,7 @@ The full planned layout, and which roadmap item creates each part, is in [`docs/
   - Windows: use WSL 2 and Docker Desktop with the WSL 2 backend; run every command below inside the WSL terminal.
   - macOS: Docker Desktop. Linux: Docker Engine + the Compose plugin.
 
-For now nothing else is needed: PostgreSQL, Redis, MinIO and the app itself will run inside Docker. If a later M0 item (for example pre-commit hooks) needs a tool on your machine, it adds it here.
+For now nothing else is needed: PostgreSQL, Redis, the local object storage (SeaweedFS, ADR-0010) and the app itself run inside Docker. If a later M0 item (for example pre-commit hooks) needs a tool on your machine, it adds it here.
 
 ### 2. Get the code
 ```bash
@@ -52,4 +52,32 @@ The defaults work for local development as-is. `.env` is ignored by git; never c
 For production, every password and secret must be regenerated (see the header of `.env.example`).
 
 ### 4. Start the services
-_Not available yet._ The one-command start (`docker compose up`) is added by the next M0 item, "Docker Compose". Each M0 item adds its commands here when it lands, so this section only lists commands that work today.
+```bash
+docker compose up -d
+```
+This starts the local services defined in [`compose.yaml`](compose.yaml). The first run downloads the images and takes a few minutes; later starts take seconds.
+
+| Service | What it is | From your machine |
+|---|---|---|
+| `postgres` | PostgreSQL 16 database | `127.0.0.1:5432` |
+| `redis` | Redis 8 (login sessions, task queue); password required | `127.0.0.1:6379` |
+| `s3` | SeaweedFS, an S3-compatible stand-in for Cloudflare R2 (ADR-0010); creates the `S3_BUCKET` bucket on first start | `http://127.0.0.1:8333` |
+
+Usernames and passwords are the ones in your `.env`. Ports are bound to `127.0.0.1`, so other devices on your network cannot reach them. Inside Docker, services reach each other by service name (`postgres`, `redis`, `s3`), which is what `.env` uses.
+
+The backend (API, worker, beat) and the frontend join this stack in the M0 "backend skeleton" and "frontend skeleton" items.
+
+Everyday commands:
+```bash
+docker compose ps              # status; every service should be "healthy"
+docker compose logs -f redis   # follow one service's logs
+docker compose stop            # stop, keep data
+docker compose down            # remove containers, keep data
+docker compose down -v         # remove containers AND all local data (fresh start)
+```
+
+### 5. Check the stack (optional)
+```bash
+scripts/check-compose.sh
+```
+Starts a separate copy of the stack (project `travelapp-check`, so your own data is untouched), checks that every service is healthy, that ports are bound to `127.0.0.1`, that passwords are enforced and that data survives a restart, then removes the copy. Needs `bash` and `curl`. Stop your own stack first (`docker compose down`), because both use the same ports.

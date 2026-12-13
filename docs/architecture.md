@@ -96,11 +96,11 @@ travel-app/
 | 路径 | 创建于 |
 |---|---|
 | `backend/`、`frontend/`（占位说明）、`.env.example`、README 启动说明 | M0 目录结构 |
-| `compose.yaml` | M0 Docker Compose |
+| `compose.yaml`（本地开发：postgres、redis、s3；backend / worker / beat 在后端骨架加入，frontend 在前端骨架加入，Logan 于 2026-12-13 确认）、`scripts/check-compose.sh` | M0 Docker Compose |
 | `backend/src/travelapp/` 分层目录、`backend/tests/` | M0 后端骨架 |
 | `backend/migrations/` | M0 Alembic 初始化 |
 | `frontend/` 内的 Next.js 项目 | M0 前端骨架 |
-| `scripts/` | M0 生成 TS client 的脚本 |
+| `scripts/` 中的生成 TS client 脚本 | M0 生成 TS client 的脚本 |
 | `infra/` | M4 部署上线 |
 
 目录在需要它的那一项里才创建，不提前建空目录。
