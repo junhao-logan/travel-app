@@ -64,10 +64,18 @@ workers/       → 异步任务。
 
 ## 7. 统一约定
 - 错误响应格式：`{"error": {"code": "PHOTO_NOT_FOUND", "message": "..."}}`
+  - 【已定】参数校验失败（422，`VALIDATION_ERROR`）额外带 `details: [{"field": "email", "issue": "..."}]`，不回显用户提交的值（Logan 于 2026-12-13 同意）
+  - service 抛 `AppError(code, message, status_code=...)`（`core/errors.py`），不自己构造 HTTP 响应；未预料的异常只返回 `INTERNAL_ERROR`，堆栈只写日志
+  - 框架错误统一映射：404 `NOT_FOUND`、405 `METHOD_NOT_ALLOWED`、422 `VALIDATION_ERROR`、500 `INTERNAL_ERROR`
 - 分页：cursor 分页（`?cursor=...&limit=20`，limit 上限 50）
 - 时间：数据库统一存 UTC（`timestamptz`）
 - ID：对外暴露 UUID，不暴露自增 ID
 - 日志：结构化 JSON，每个请求带 request_id；用 structlog 实现（ADR-0012），业务代码只通过 `core/logging.py` 的 `get_logger()` 获取 logger
+  - production / test 输出 JSON；development 输出同样字段的易读格式
+  - request_id：响应头 `X-Request-ID`；请求自带且只含字母数字和 `-`、不超过 64 位时沿用，否则生成 UUID（`core/request_context.py`）
+  - 每个请求一行访问日志（method、path、status、duration_ms），不记录查询参数、请求体和 IP；uvicorn 自带的访问日志关闭
+- 配置在启动时一次性校验（`core/config.py`）：缺变量或格式错误直接启动失败；`APP_ENV=production` 时如果仍在使用 `.env.example` 的示例密码，拒绝启动
+- 生产环境关闭 `/docs`、`/redoc`、`/openapi.json`
 - 配置：pydantic-settings 从环境变量读取；`.env.example` 列出所有变量
   - 【已定】只列代码实际读取的变量；新功能需要新变量时，在同一个 PR 里加进 `.env.example`，不提前列"以后可能用到"的变量
   - 【已定】变量名用行业标准名、不加前缀（如 `DATABASE_URL`、`REDIS_URL`），托管平台注入时不用改名（M0 目录结构方案中确定，为了满足 ADR-0007"同一镜像在任何平台运行"）
@@ -98,7 +106,7 @@ travel-app/
 |---|---|
 | `backend/`、`frontend/`（占位说明）、`.env.example`、README 启动说明 | M0 目录结构 |
 | `compose.yaml`（本地开发：postgres、redis、s3；backend / worker / beat 在后端骨架加入，frontend 在前端骨架加入，Logan 于 2026-12-13 确认）、`scripts/check-compose.sh` | M0 Docker Compose |
-| `backend/src/travelapp/` 分层目录、`backend/tests/` | M0 后端骨架 |
+| `backend/src/travelapp/` 分层目录、`backend/tests/`、`backend/Dockerfile`、`pyproject.toml` / `uv.lock`；compose 加入 backend、worker、beat | M0 后端骨架 |
 | `backend/migrations/` | M0 Alembic 初始化 |
 | `frontend/` 内的 Next.js 项目 | M0 前端骨架 |
 | `scripts/` 中的生成 TS client 脚本 | M0 生成 TS client 的脚本 |
