@@ -1,7 +1,11 @@
 """Connection pools are created at startup and released at shutdown."""
 
+import asyncio
+
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from travelapp.core.config import Settings
 from travelapp.core.deps import SettingsDep
@@ -30,3 +34,26 @@ def test_endpoints_receive_the_settings_passed_to_create_app(settings: Settings)
         client.get("/_settings_probe")
     assert len(seen) == 1
     assert seen[0] is settings
+
+
+def test_closing_continues_after_one_resource_fails(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closed: list[str] = []
+
+    class BrokenEngine:
+        async def dispose(self) -> None:
+            raise RuntimeError("boom")
+
+    with TestClient(app):
+        resources = app.state.resources
+        real_engine = resources.engine
+        monkeypatch.setattr(resources, "engine", BrokenEngine())
+        monkeypatch.setattr(resources.storage, "close", lambda: closed.append("storage"))
+    assert closed == ["storage"]
+    assert resources.closed
+    await_dispose(real_engine)
+
+
+def await_dispose(engine: AsyncEngine) -> None:
+    asyncio.run(engine.dispose())

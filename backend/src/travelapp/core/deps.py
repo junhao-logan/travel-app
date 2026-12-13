@@ -5,6 +5,9 @@
 Everything comes from the app being served (`create_app(settings)` and the
 resources its lifespan created), never from module globals, so tests can pass
 their own settings or replace any of these with `app.dependency_overrides`.
+
+All are `async def` although they do not await: FastAPI runs plain `def`
+dependencies in its shared thread pool, which slow storage calls also use.
 """
 
 from collections.abc import AsyncIterator
@@ -19,12 +22,12 @@ from travelapp.core.resources import Resources
 from travelapp.core.storage import Storage
 
 
-def get_request_settings(request: Request) -> Settings:
+async def get_request_settings(request: Request) -> Settings:
     settings: Settings = request.app.state.settings
     return settings
 
 
-def get_resources(request: Request) -> Resources:
+async def get_resources(request: Request) -> Resources:
     resources: Resources = request.app.state.resources
     return resources
 
@@ -37,11 +40,11 @@ async def get_db(
         yield session
 
 
-def get_redis(resources: Annotated[Resources, Depends(get_resources)]) -> Redis:
+async def get_redis(resources: Annotated[Resources, Depends(get_resources)]) -> Redis:
     return resources.redis
 
 
-def get_storage(resources: Annotated[Resources, Depends(get_resources)]) -> Storage:
+async def get_storage(resources: Annotated[Resources, Depends(get_resources)]) -> Storage:
     return resources.storage
 
 

@@ -13,8 +13,8 @@
 - 代价：
   1. 所有 repository、service、接口函数都写成 `async def`，每次数据库调用都要 `await`；在异步函数里误用同步库会卡住整个进程，审查时要专门检查。
   2. Celery worker 不支持异步：worker 访问数据库的写法（任务里 `asyncio.run()` 复用异步代码，或单独的同步 session）在 M2 第一个需要数据库的任务里定。
-  3. boto3（ADR-0005）是同步库：在异步代码里统一经 `core/storage.py` 放进线程池调用（`anyio.to_thread.run_sync`），业务代码不直接调 boto3。
-  4. 测试要用异步测试工具。
+  3. boto3（ADR-0005）是同步库：在异步代码里统一经 `core/storage.py` 放进线程池调用（FastAPI 的 `run_in_threadpool`），业务代码不直接调 boto3。
+  4. 接口测试仍可用同步的 TestClient；以后直接测试异步 repository / service 时，用 FastAPI 已带的 anyio pytest 插件（`@pytest.mark.anyio`），不另加依赖。
   5. 注意：规模变大主要靠多开进程 / 服务器解决，异步提高的是单进程能同时等待的请求数，两者配合使用。
 - 以后什么情况下重新评估：异步带来的 bug（漏写 await、阻塞事件循环）频繁出现，或 worker 与 API 两套写法维护成本明显过高时。
 - 要换的话需要改哪些地方：改回同步需要改 `core/db.py`（engine / session 工厂）、`core/deps.py`（session 依赖）、所有 repository、service、接口函数去掉 `async` / `await`、测试 fixture；驱动不用换。

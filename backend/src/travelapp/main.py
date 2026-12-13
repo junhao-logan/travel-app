@@ -30,8 +30,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
-            await app.state.resources.close()
+            resources = app.state.resources
             del app.state.resources
+            await resources.close()
 
     app = FastAPI(
         lifespan=lifespan,

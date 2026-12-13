@@ -78,7 +78,7 @@ workers/       → 异步任务。
 - 生产环境关闭 `/docs`、`/redoc`、`/openapi.json`
 - 数据库访问（ADR-0013）：API 全部 `async def`，数据库调用都要 `await`；不在异步函数里调用同步阻塞的库（boto3 等经 `run_in_threadpool`，统一封装在 `core/`）。Celery worker 的数据库写法在 M2 第一个任务里定
 - 连接和依赖注入：连接池、Redis 客户端、存储客户端在应用启动时创建（`main.py` 的 lifespan、`core/resources.py`），关闭时释放；接口通过 `core/deps.py` 拿 settings、数据库 session（每个请求一个）、Redis、存储，不用模块级全局变量；测试用 `app.dependency_overrides` 替换
-- `GET /health`：无需登录；并行检查数据库、Redis、对象存储，每项超时 3 秒；全部正常 200，否则 503。响应固定为 `{"status": "ok|error", "checks": {"database": "ok|error", ...}}`，503 时也是这个结构（状态报告，不用 `{"error": ...}` 格式，是错误格式的唯一例外）；失败原因只写日志（`health_check_failed`，只记异常类型）
+- `GET /health`：无需登录；并行检查数据库、Redis、对象存储，每项超时 3 秒；全部正常 200，否则 503。响应固定为 `{"status": "ok|error", "checks": {"database": "ok|error", ...}}`，503 时也是这个结构（状态报告，不用 `{"error": ...}` 格式，是错误格式的唯一例外）；失败原因只写日志（`health_check_failed`，只记异常类型）；响应头 `Cache-Control: no-store`，防止 CDN 缓存掩盖故障
 - 配置：pydantic-settings 从环境变量读取；`.env.example` 列出所有变量
   - 【已定】`DATABASE_URL` 接受 `postgresql://` 和 `postgres://`（很多托管平台给的是后者），由 `core/db.py` 换成 SQLAlchemy 的 `postgresql+psycopg://`
   - 【已定】只列代码实际读取的变量；新功能需要新变量时，在同一个 PR 里加进 `.env.example`，不提前列"以后可能用到"的变量

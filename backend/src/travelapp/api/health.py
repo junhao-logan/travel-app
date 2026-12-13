@@ -19,6 +19,8 @@ async def health(
     No login: monitors and load balancers call it. A status report rather than
     an error, so the 503 body keeps this shape (docs/architecture.md section 7).
     """
+    # Never cached (e.g. by a CDN): a stale 200 would hide an outage.
+    response.headers["Cache-Control"] = "no-store"
     result = await check_health(session, redis, storage)
     if result.status != "ok":
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
