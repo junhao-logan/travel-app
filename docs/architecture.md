@@ -6,7 +6,7 @@
 | 层 | 选择 | 状态 |
 |---|---|---|
 | 后端 | Python 3.12 + FastAPI | 【已定】 |
-| 数据库 | PostgreSQL 16 + SQLAlchemy 2.0 + Alembic | 【已定】 |
+| 数据库 | PostgreSQL 16 + SQLAlchemy 2.x（异步：`AsyncSession` + psycopg 3 驱动，ADR-0013）+ Alembic | 【已定】 |
 | 缓存 / 队列中间件 | Redis（本地开发镜像 Redis 8） | 【已定】 |
 | 对象存储 | 本地 SeaweedFS（ADR-0010，替代已停止发布的 MinIO）；线上 Cloudflare R2；统一用 boto3（S3 标准 API）访问（ADR-0005） | 【已定】 |
 | 异步任务 | Celery（ADR-0003） | 【已定】 |
@@ -76,7 +76,11 @@ workers/       → 异步任务。
   - 每个请求一行访问日志（method、path、status、duration_ms），不记录查询参数、请求体和 IP；uvicorn 自带的访问日志关闭
 - 配置在启动时一次性校验（`core/config.py`）：缺变量或格式错误直接启动失败；`APP_ENV=production` 时如果仍在使用 `.env.example` 的示例密码，拒绝启动
 - 生产环境关闭 `/docs`、`/redoc`、`/openapi.json`
+- 数据库访问（ADR-0013）：API 全部 `async def`，数据库调用都要 `await`；不在异步函数里调用同步阻塞的库（boto3 等经 `run_in_threadpool`，统一封装在 `core/`）。Celery worker 的数据库写法在 M2 第一个任务里定
+- 连接和依赖注入：连接池、Redis 客户端、存储客户端在应用启动时创建（`main.py` 的 lifespan、`core/resources.py`），关闭时释放；接口通过 `core/deps.py` 拿 settings、数据库 session（每个请求一个）、Redis、存储，不用模块级全局变量；测试用 `app.dependency_overrides` 替换
+- `GET /health`：无需登录；并行检查数据库、Redis、对象存储，每项超时 3 秒；全部正常 200，否则 503。响应固定为 `{"status": "ok|error", "checks": {"database": "ok|error", ...}}`，503 时也是这个结构（状态报告，不用 `{"error": ...}` 格式，是错误格式的唯一例外）；失败原因只写日志（`health_check_failed`，只记异常类型）；响应头 `Cache-Control: no-store`，防止 CDN 缓存掩盖故障
 - 配置：pydantic-settings 从环境变量读取；`.env.example` 列出所有变量
+  - 【已定】`DATABASE_URL` 接受 `postgresql://` 和 `postgres://`（很多托管平台给的是后者），由 `core/db.py` 换成 SQLAlchemy 的 `postgresql+psycopg://`
   - 【已定】只列代码实际读取的变量；新功能需要新变量时，在同一个 PR 里加进 `.env.example`，不提前列"以后可能用到"的变量
   - 【已定】变量名用行业标准名、不加前缀（如 `DATABASE_URL`、`REDIS_URL`），托管平台注入时不用改名（M0 目录结构方案中确定，为了满足 ADR-0007"同一镜像在任何平台运行"）
   - 【已定】`.env.example` 里只放本地开发用的占位密码；生产环境的密码和密钥另外生成，只存在服务器上

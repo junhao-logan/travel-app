@@ -5,9 +5,13 @@ description = "Backend API and Celery worker for the travel photo sharing site (
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "boto3>=1.44.23",
     "celery[redis]>=5.7.0",
     "fastapi>=0.168.0",
+    "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
+    "redis>=8.2.0",
+    "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
     "uvicorn>=0.56.0",
 ]
@@ -50,6 +54,12 @@ plugins = ["pydantic.mypy"]
 # Celery ships no type hints (no py.typed). Its objects are typed as Any;
 # keep Celery code thin and inside workers/ (ADR-0003).
 module = ["celery", "celery.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# boto3 ships no type hints either; it is only used inside core/storage.py
+# (ADR-0005), which exposes a typed `Storage` wrapper instead.
+module = ["boto3", "boto3.*", "botocore", "botocore.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

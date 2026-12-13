@@ -4,8 +4,8 @@
 
 ## 当前位置
 - 阶段：v1
-- 里程碑：M0 基建（进行中：ADR 已全部确定；目录结构、`.env.example`、README 启动说明、Docker Compose 基础服务、后端骨架已完成）
-- 下一步：`GET /health`（检查数据库、Redis、对象存储的连通性），同时决定 API 和 worker 用同步还是异步方式访问数据库（ADR-0003 遗留，Logan 于 2026-12-13 同意挪到这一项）
+- 里程碑：M0 基建（进行中：ADR 已全部确定；目录结构、`.env.example`、README 启动说明、Docker Compose 基础服务、后端骨架、`GET /health` 已完成）
+- 下一步：Alembic 初始化，跑通第一个空迁移（异步 SQLAlchemy，ADR-0013：迁移环境要用异步 engine 或单独的同步连接，在该项方案中定）
 
 ---
 
@@ -16,7 +16,7 @@
 - [x] 目录结构、`.env.example`、README 中的启动说明（含内部代号 `travelapp` 与品牌名的区别，ADR-0009）
 - [x] Docker Compose：postgres、redis、s3（SeaweedFS，ADR-0010），一条命令启动（backend / worker / beat 随后端骨架、frontend 随前端骨架加入 compose，Logan 于 2026-12-13 确认）
 - [x] 后端骨架：分层目录、pydantic-settings、结构化日志、统一错误处理、request_id；backend、worker、beat 加入 `compose.yaml`（uv ADR-0011、structlog ADR-0012；ruff、mypy strict、pytest 已在此项配好）
-- [ ] `GET /health`：检查数据库、Redis、对象存储的连通性；决定同步 / 异步数据库访问（ADR-0003 遗留）
+- [x] `GET /health`：检查数据库、Redis、对象存储的连通性；决定同步 / 异步数据库访问（ADR-0003 遗留；ADR-0013 异步）
   - 同时补（后端骨架扩展性检查，Logan 于 2026-12-13 同意记录）：settings / 数据库 session 的依赖注入入口（`create_app` 传入的 settings 要能被接口拿到，测试可替换）；lifespan 中创建和关闭连接池；`DATABASE_URL` 也接受 `postgres://`，并由代码换成 SQLAlchemy 驱动格式
 - [ ] Alembic 初始化，跑通第一个空迁移
 - [ ] pre-commit 生效（ruff、mypy strict、pytest 已在后端骨架中配好，Logan 于 2026-12-13 同意）
@@ -68,6 +68,7 @@
 - [ ] 错误追踪、可用性监控
 - [ ] 数据库每日自动备份到 R2 + 演练一次恢复（ADR-0007）；确定 R2 删除保护方案（ADR-0005）
 - [ ] 云服务费用告警
+- [ ] `/health` 防刷：几秒内的重复请求直接返回上次的检查结果（单飞缓存），避免匿名请求反复访问数据库和按次收费的 R2（安全审查建议，Logan 于 2026-12-13 同意加入 M4）
 
 **验收**：有公开域名可访问；完成一次从备份恢复的演练。
 
@@ -97,3 +98,4 @@
 | 2026-11-22 | 目录结构、`.env.example`、README 启动说明 | [#2](https://github.com/junhao-logan/travel-app/pull/2) | src 布局（`backend/src/travelapp`）；`.env.example` 只列代码读取的变量、标准变量名不加前缀；目标目录树见 architecture.md 第 8 节 |
 | 2026-12-13 | Docker Compose：postgres、redis、s3（SeaweedFS） | [#3](https://github.com/junhao-logan/travel-app/pull/3) | MinIO 镜像已下架，ADR-0010 改用 SeaweedFS；backend / worker / beat / frontend 随各自骨架加入 compose；端口只绑 127.0.0.1 |
 | 2026-12-13 | 后端骨架：分层目录、配置、JSON 日志、统一错误、request_id；backend / worker / beat 加入 compose | [#4](https://github.com/junhao-logan/travel-app/pull/4) | ADR-0011 uv、ADR-0012 structlog；生产环境用示例密码会拒绝启动；422 错误带 `details`；同步/异步数据库挪到 `/health` |
+| 2026-12-13 | `GET /health`：并行检查数据库、Redis、对象存储；lifespan 连接池；依赖注入入口；`DATABASE_URL` 接受 `postgres://` | [#5](https://github.com/junhao-logan/travel-app/pull/5) | ADR-0013：Logan 选异步 SQLAlchemy（Claude 原建议同步），驱动 psycopg 3；worker 的数据库写法留到 M2；503 响应保持状态报告结构 |

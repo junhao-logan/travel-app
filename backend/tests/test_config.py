@@ -55,6 +55,13 @@ def test_wrong_url_scheme_is_rejected(env: Callable[..., None], name: str, value
     assert ":6379" not in str(exc_info.value)
 
 
+@pytest.mark.parametrize("scheme", ["postgresql", "postgres"])
+def test_database_url_accepts_both_postgres_schemes(env: Callable[..., None], scheme: str) -> None:
+    # Many hosting providers hand out postgres:// URLs.
+    env(DATABASE_URL=f"{scheme}://u:secret@db:5432/app")
+    assert Settings().database_url.get_secret_value() == f"{scheme}://u:secret@db:5432/app"
+
+
 def test_production_refuses_example_passwords(env: Callable[..., None]) -> None:
     production_env(env, PLACEHOLDER_SECRET)
     with pytest.raises(ValidationError) as exc_info:

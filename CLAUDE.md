@@ -49,4 +49,5 @@
 - 检查 Compose 栈：`scripts/check-compose.sh`（无 `.env` 时：`ENV_FILE=.env.example scripts/check-compose.sh`）
 - 云端线程里 Docker daemon 默认没启动：先 `nohup dockerd > /tmp/dockerd.log 2>&1 &`
 - 后端（在 `backend/` 目录下，依赖管理用 uv，ADR-0011）：安装 `uv sync`；测试 `uv run pytest`；lint `uv run ruff check . && uv run ruff format --check .`；类型检查 `uv run mypy`；加依赖 `uv add <包>`（先有 ADR）
+- 检查依赖是否都连得上：`curl localhost:8000/health`（200 全部正常；503 时看 `checks` 里哪一项是 `error`，原因在后端日志 `health_check_failed`）
 - 后端日志：`docker compose logs -f backend worker beat`；改了 worker 代码后 `docker compose restart worker beat`（API 会自动重载）；改了依赖后 `docker compose up -d --build`
