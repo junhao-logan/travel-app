@@ -2,7 +2,7 @@ import io
 import json
 
 import pytest
-from fastapi import FastAPI, status
+from fastapi import FastAPI, HTTPException, status
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
 
@@ -25,7 +25,12 @@ def routes(app: FastAPI) -> FastAPI:
 
     @app.get("/_test/crash")
     def crash() -> None:
-        raise RuntimeError("secret internal detail /srv/app/db.py")
+        password = "local-variable-secret"  # noqa: S105
+        raise RuntimeError("secret internal detail /srv/app/db.py " + password[:0])
+
+    @app.get("/_test/teapot")
+    def teapot() -> None:
+        raise HTTPException(status_code=499)
 
     @app.post("/_test/items")
     def create_item(item: Item) -> Item:
@@ -64,7 +69,15 @@ def test_invalid_json_body_is_a_validation_error(routes: FastAPI, client: TestCl
         "/_test/items", content="{not json", headers={"content-type": "application/json"}
     )
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    error = response.json()["error"]
+    assert error["code"] == "VALIDATION_ERROR"
+    assert error["details"] == [{"field": "body", "issue": "Invalid JSON"}]
+
+
+def test_non_standard_status_code_keeps_its_status(routes: FastAPI, client: TestClient) -> None:
+    response = client.get("/_test/teapot")
+    assert response.status_code == 499
+    assert response.json() == {"error": {"code": "HTTP_ERROR", "message": "Error"}}
 
 
 def test_app_error_uses_its_code_and_status(routes: FastAPI, client: TestClient) -> None:
@@ -90,6 +103,9 @@ def test_unexpected_error_hides_details_from_client(
     assert crash["request_id"] == request_id
     assert crash["level"] == "error"
     assert "RuntimeError" in json.dumps(crash["exception"])
+    # Local variables of the failing code (passwords, tokens) never reach the log.
+    assert "local-variable-secret" not in log_stream.getvalue()
+    assert '"locals"' not in log_stream.getvalue()
 
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])

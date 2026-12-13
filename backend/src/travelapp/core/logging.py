@@ -11,7 +11,7 @@
 
 import logging
 import sys
-from typing import IO, Any
+from typing import IO
 
 import structlog
 from structlog.typing import Processor
@@ -40,8 +40,14 @@ def configure_logging(settings: Settings, stream: IO[str] | None = None) -> None
         renderer = structlog.dev.ConsoleRenderer()
     else:
         renderer = structlog.processors.JSONRenderer()
-        # Exceptions become structured data inside the JSON line.
-        shared.append(structlog.processors.dict_tracebacks)
+        # Exceptions become structured data inside the JSON line. show_locals
+        # must stay False: the default writes every frame's local variables
+        # (passwords, tokens, emails) into the log.
+        shared.append(
+            structlog.processors.ExceptionRenderer(
+                structlog.tracebacks.ExceptionDictTransformer(show_locals=False)
+            )
+        )
 
     structlog.configure(
         processors=[*shared, structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
@@ -74,10 +80,11 @@ def configure_logging(settings: Settings, stream: IO[str] | None = None) -> None
     access.disabled = True
 
 
-def get_logger(name: str) -> Any:
+def get_logger(name: str) -> structlog.stdlib.BoundLogger:
     """A logger that takes an event name plus key/value fields:
 
     log = get_logger(__name__)
     log.info("upload_started", photo_id=photo.id)
     """
-    return structlog.stdlib.get_logger(name)
+    logger: structlog.stdlib.BoundLogger = structlog.stdlib.get_logger(name)
+    return logger

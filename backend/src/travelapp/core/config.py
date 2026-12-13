@@ -23,7 +23,9 @@ class Settings(BaseSettings):
 
     # Environment variables only. `.env` is loaded by Docker Compose, not by
     # the app, so the same image behaves the same on any host (ADR-0007).
-    model_config = SettingsConfigDict(extra="ignore", frozen=True)
+    # hide_input_in_errors: a validation error must name the variable but never
+    # print its value (DATABASE_URL and REDIS_URL contain passwords).
+    model_config = SettingsConfigDict(extra="ignore", frozen=True, hide_input_in_errors=True)
 
     app_env: AppEnv
     log_level: LogLevel = "INFO"

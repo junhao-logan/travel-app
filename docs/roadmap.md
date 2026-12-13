@@ -16,7 +16,7 @@
 - [x] 目录结构、`.env.example`、README 中的启动说明（含内部代号 `travelapp` 与品牌名的区别，ADR-0009）
 - [x] Docker Compose：postgres、redis、s3（SeaweedFS，ADR-0010），一条命令启动（backend / worker / beat 随后端骨架、frontend 随前端骨架加入 compose，Logan 于 2026-12-13 确认）
 - [x] 后端骨架：分层目录、pydantic-settings、结构化日志、统一错误处理、request_id；backend、worker、beat 加入 `compose.yaml`（uv ADR-0011、structlog ADR-0012；ruff、mypy strict、pytest 已在此项配好）
-- [ ] `GET /health`：检查数据库、Redis、对象存储的连通性；决定同步 / 异步数据库访问（ADR-0003 遗留）；compose 里给 backend 加 healthcheck
+- [ ] `GET /health`：检查数据库、Redis、对象存储的连通性；决定同步 / 异步数据库访问（ADR-0003 遗留）
 - [ ] Alembic 初始化，跑通第一个空迁移
 - [ ] pre-commit 生效（ruff、mypy strict、pytest 已在后端骨架中配好，Logan 于 2026-12-13 同意）
 - [ ] 测试基建：独立测试数据库，每个测试自动回滚

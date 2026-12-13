@@ -62,13 +62,20 @@ async def _handle_app_error(request: Request, exc: AppError) -> JSONResponse:
 async def _handle_http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     code = _HTTP_CODES.get(exc.status_code, "HTTP_ERROR")
     # A generic message per status: never echo framework or exception detail.
-    message = HTTPStatus(exc.status_code).phrase.capitalize()
+    try:
+        message = HTTPStatus(exc.status_code).phrase.capitalize()
+    except ValueError:  # a non-standard status code
+        message = "Error"
     return error_response(exc.status_code, code, message, headers=exc.headers)
 
 
 async def _handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     details = []
     for err in exc.errors():
+        if err["type"] == "json_invalid":
+            # loc is ("body", <character position>): not a field name.
+            details.append({"field": "body", "issue": "Invalid JSON"})
+            continue
         # Drop the "body"/"query"/... prefix; never include the submitted value.
         location = [str(part) for part in err["loc"][1:]] or [str(err["loc"][0])]
         details.append({"field": ".".join(location), "issue": str(err["msg"])})

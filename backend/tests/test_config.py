@@ -42,13 +42,17 @@ def test_unknown_app_env_is_rejected(env: Callable[..., None]) -> None:
     ("name", "value"),
     [
         ("DATABASE_URL", "mysql://u:p@db/x"),
-        ("REDIS_URL", "http://redis:6379/0"),
+        ("REDIS_URL", "http://:p@redis:6379/0"),
     ],
 )
 def test_wrong_url_scheme_is_rejected(env: Callable[..., None], name: str, value: str) -> None:
     env(**{name: value})
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as exc_info:
         Settings()
+    assert name.lower() in str(exc_info.value).lower()
+    # The error names the variable but never prints the value (it holds a password).
+    assert "u:p@" not in str(exc_info.value)
+    assert ":6379" not in str(exc_info.value)
 
 
 def test_production_refuses_example_passwords(env: Callable[..., None]) -> None:
