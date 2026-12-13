@@ -33,6 +33,7 @@ async def test_check_bucket_raises_when_the_bucket_is_unreachable() -> None:
 def test_create_storage_uses_the_configured_endpoint_and_bucket(settings: Settings) -> None:
     storage = create_storage(settings)
     assert storage.bucket == "travelapp-test"
+    assert storage._client.meta.endpoint_url == "http://localhost:8333"
     storage.close()
 
 
