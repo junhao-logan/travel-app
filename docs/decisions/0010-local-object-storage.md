@@ -1,0 +1,29 @@
+# ADR-0010：本地开发用的 S3 兼容对象存储（替代 MinIO）
+- 状态：待定
+- 日期：2026-12-13
+- 背景：ADR-0005 约定"本地开发用 MinIO，线上用 Cloudflare R2"。实现 M0 Docker Compose 时发现 MinIO 社区版已经无法正常使用：
+  - 2025-10 起官方不再发布社区版的二进制和 Docker 镜像；2026-04-25 GitHub 仓库归档（只读）。
+  - 2026-09-11 至 09-14，`minio/minio` 和 `minio/mc` 从 Docker Hub 删除；2026-09-24 起 quay.io 不再允许匿名拉取。
+  - 2026-12-13 在开发环境实测：`docker pull minio/minio` 返回 "pull access denied"。
+  - 最后一个社区版有未修复的认证绕过漏洞（报道为 CVE-2026-40344，CVSS 8.8），修复只在商业版 AIStor 中。
+  本地需要一个"冒充 R2"的 S3 兼容服务，让开发和测试用和线上同一份 boto3 代码。线上仍然是 R2（ADR-0005 不变）。
+- 选项：
+  - A：SeaweedFS（Apache-2.0，2012 年起开发，社区最常推荐的 MinIO 替代品）：成熟、维护活跃、Docker Hub 官方镜像 `chrislusf/seaweedfs`；`weed mini` 一条命令启动单机 S3，用环境变量设置密钥 / 没有 MinIO 那样的网页控制台（有简单的 filer 页面）；默认端口 8333
+  - B：RustFS（Apache-2.0，2026-09 发布 1.0 GA）：界面和用法最像 MinIO（控制台、9000/9001 端口）/ 很新，1.0 才发布三个月，社区和资料较少
+  - C：Garage（AGPL-3.0）：很轻量 / 启动前要写配置文件、手动分配存储布局，作为一次性本地模拟器步骤多；缺少部分 S3 功能
+  - D：继续用 MinIO 最后一个社区版（自己从源码构建或找第三方镜像）/ 不再更新、有已知漏洞、要自己维护构建，违背"用主流且有人维护的方案"
+- 实测（2026-12-13，开发环境，boto3 + presigned URL）：A 和 B 都通过：创建 bucket、presigned PUT 上传、`HeadObject` 读到正确大小、content-type 与签名不符时返回 403、错误密钥被拒绝。
+- 这是 Claude 的建议：A（SeaweedFS）。
+  - 理由：按选型原则选使用最广、最成熟且有人维护的方案；它只在本地开发和测试中使用，线上仍是 R2，所以缺少控制台等差异影响很小；Apache-2.0 许可没有限制。
+  - 代价：没有 MinIO 那样的网页控制台（本地查看文件用 boto3 / aws cli 或 SeaweedFS 自带的 filer 页面）；SeaweedFS 和 R2 的细节行为可能不同，涉及 R2 行为的验证（ADR-0005 的验证检查点）仍要在真实 R2 上做。
+- 决定：（待 Logan 确认）
+- 理由：（待定）
+- 代价：（待定）
+- 以后什么情况下重新评估：SeaweedFS 停止维护或改为不友好的许可；本地行为与 R2 差异大到影响开发；RustFS 等替代品明显成为主流。
+- 要换的话需要改哪些地方：只改 `compose.yaml` 中的对象存储服务（镜像、启动命令、端口）和 `.env.example` 中的 `S3_ENDPOINT_URL`。代码只通过 S3 标准 API 和 `core/storage.py` 访问对象存储（ADR-0005 约定），业务代码不需要改。Compose 服务名用中性的 `s3`，换实现时环境变量里的主机名也不用改。
+- 来源（2026-12-13 核实）：
+  - MinIO 时间线与 Docker Hub 删除：https://bex.co/blog/2026/09/25/minio-docker-hub-removal-quay-repoint
+  - quay.io 匿名拉取限制、CVE：https://byteiota.com/minio-docker-hub-quay-anonymous-pull-fix/
+  - 仓库归档与替代品比较：https://pinggy.io/blog/minio_archived_self_hosted_s3_alternatives/
+  - RustFS 1.0 GA：https://linuxiac.com/rustfs-1-0-s3-compatible-object-storage-reaches-ga/
+  - 版本：SeaweedFS 4.57（`chrislusf/seaweedfs:latest`，2026-12-07 构建）；RustFS 1.0.7（2026-11-26 构建）
