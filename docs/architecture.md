@@ -16,6 +16,7 @@
 | 开发环境 | WSL + Docker Compose | 【已定】 |
 | 事务邮件 | Beta 期 Resend 免费档 → 量大后 AWS SES，统一经 `core/email.py` 发送（ADR-0008） | 【已定】 |
 | 部署 | 分阶段：Beta 单台 VPS + Docker Compose + Caddy（反向代理、自动 HTTPS）→ 成长期 Render → 大规模 AWS（ADR-0007）；镜像仓库在 M4 方案中确定 | 【已定】 |
+| 依赖管理 | uv：`pyproject.toml` 声明依赖，`uv.lock` 锁定带哈希的精确版本（ADR-0011） | 【已定】 |
 | 代码质量 | ruff、mypy (strict)、pytest；ESLint、Prettier；pre-commit | 【已定】 |
 | CI | GitHub Actions（lint + 类型检查 + 测试 + 依赖扫描） | 【已定】 |
 
