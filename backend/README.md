@@ -21,7 +21,8 @@ backend/
 │   ├── repositories/  the only place that queries the database
 │   ├── models/        SQLAlchemy ORM models
 │   ├── schemas/       Pydantic request/response models
-│   ├── core/          config, logging, errors, storage.py, email.py
+│   ├── core/          config, logging, security, errors, dependency injection,
+│   │                  storage.py, email.py
 │   └── workers/       Celery tasks
 ├── tests/
 └── migrations/        Alembic
