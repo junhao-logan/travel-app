@@ -55,21 +55,24 @@ For production, every password and secret must be regenerated (see the header of
 ```bash
 docker compose up -d
 ```
-This starts the local services defined in [`compose.yaml`](compose.yaml). The first run downloads the images and takes a few minutes; later starts take seconds.
+This starts the local services defined in [`compose.yaml`](compose.yaml). The first run downloads the images and builds the backend image, which takes a few minutes; later starts take seconds.
 
 | Service | What it is | From your machine |
 |---|---|---|
 | `postgres` | PostgreSQL 16 database | `127.0.0.1:5432` |
 | `redis` | Redis 8.12 (login sessions, task queue); password required | `127.0.0.1:6379` |
 | `s3` | SeaweedFS, an S3-compatible stand-in for Cloudflare R2 (ADR-0010); creates the `S3_BUCKET` bucket on first start | `http://127.0.0.1:8333` |
+| `backend` | FastAPI API server; reloads automatically when code in `backend/src` changes | `http://127.0.0.1:8000` (API docs at `/docs`) |
+| `worker` | Celery worker: runs background tasks (photo processing from M2) | (no port) |
+| `beat` | Celery beat: puts scheduled tasks on the queue (cleanup jobs from M2) | (no port) |
 
 Usernames and passwords are the ones in your `.env`. Ports are bound to `127.0.0.1`, so other devices on your network cannot reach them. Inside Docker, services reach each other by service name (`postgres`, `redis`, `s3`), which is what `.env` uses.
 
-The backend (API, worker, beat) and the frontend join this stack in the M0 "backend skeleton" and "frontend skeleton" items.
+`backend`, `worker` and `beat` run the same image ([`backend/Dockerfile`](backend/Dockerfile)) with different commands. The frontend joins this stack in the M0 "frontend skeleton" item. After changing backend dependencies run `docker compose up -d --build`; after changing worker code run `docker compose restart worker beat`.
 
 Everyday commands:
 ```bash
-docker compose ps              # status; every service should be "healthy"
+docker compose ps              # status; postgres, redis, s3 "healthy"; backend, worker, beat "running"
 docker compose logs -f redis   # follow one service's logs
 docker compose stop            # stop, keep data
 docker compose down            # remove containers, keep data

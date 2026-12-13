@@ -95,7 +95,7 @@ else
   fail "every published port is bound to 127.0.0.1"
   echo "$published"
 fi
-for p in 5432 6379 8333; do
+for p in 5432 6379 8333 8000; do
   if grep -qx "$p/tcp -> 127.0.0.1:$p" <<<"$published"; then
     pass "port $p published on 127.0.0.1"
   else
@@ -136,6 +136,42 @@ check_not "rejects anonymous reads" curl -sS --fail --max-time 10 "$S3_LOCAL/$S3
 check_not "rejects anonymous uploads" curl -sS --fail --max-time 10 -X PUT --data-binary "x" "$S3_LOCAL/$S3_BUCKET/anon.txt"
 check_not "does not auto-create a missing bucket on upload (like R2)" \
   s3 "$S3_ACCESS_KEY_ID" "$S3_SECRET_ACCESS_KEY" -X PUT --data-binary "x" "$S3_LOCAL/no-such-bucket-check/x.txt"
+
+echo "== Backend (API, worker, beat: one image, three commands)"
+for svc in backend worker beat; do
+  state=$(docker inspect -f '{{.State.Status}}' "$(compose ps -q "$svc")" 2>/dev/null || echo missing)
+  if [[ "$state" == "running" ]]; then pass "$svc is running"; else fail "$svc is running (got: $state)"; fi
+done
+API="http://127.0.0.1:8000"
+# No healthcheck yet (GET /health is the next roadmap item): wait for uvicorn.
+for _ in $(seq 1 30); do curl -s -o /dev/null --max-time 2 "$API/" && break; sleep 1; done
+body_file=$(mktemp)
+headers=$(curl -sS -D - -o "$body_file" --max-time 5 "$API/compose-check-missing" || true)
+body=$(cat "$body_file" 2>/dev/null || true)
+rm -f "$body_file"
+if [[ "$body" == '{"error":{"code":"NOT_FOUND","message":"Not found"}}' ]]; then
+  pass "unknown path returns the unified error format"
+else
+  fail "unknown path returns the unified error format (got: $body)"
+fi
+if grep -qi '^x-request-id: ' <<<"$headers"; then pass "response has X-Request-ID"; else fail "response has X-Request-ID"; fi
+if [[ "$(compose exec -T backend id -u 2>/dev/null)" =~ ^[1-9][0-9]*$ ]]; then
+  pass "backend runs as a non-root user"
+else
+  fail "backend runs as a non-root user"
+fi
+out=$(compose exec -T worker celery -A travelapp.workers.celery_app inspect ping --timeout 10 2>&1 || true)
+if grep -q pong <<<"$out"; then pass "worker answers a ping through Redis"; else fail "worker answers a ping through Redis"; fi
+if grep -q "dev_only_change_me" "$ENV_FILE"; then
+  # Must fail for the right reason, and the error must not print the password.
+  out=$(compose run --rm --no-deps -T -e APP_ENV=production backend \
+    python -c "from travelapp.core.config import Settings; Settings()" 2>&1 || true)
+  if grep -q "production refuses the example password" <<<"$out" && ! grep -q "dev_only_change_me" <<<"$out"; then
+    pass "production mode refuses the example passwords (without printing them)"
+  else
+    fail "production mode refuses the example passwords (without printing them)"
+  fi
+fi
 
 echo "== Data survives a restart (down without -v, then up)"
 compose down >/dev/null 2>&1

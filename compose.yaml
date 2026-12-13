@@ -10,11 +10,42 @@
 # - Production uses a separate compose file in infra/ (M4, ADR-0007), where
 #   postgres and redis publish no ports at all.
 #
-# backend, worker and beat are added by the M0 "backend skeleton" item, and
-# frontend by the M0 "frontend skeleton" item (decided in the M0 Docker
-# Compose plan, 2026-12-13).
+# backend, worker and beat run the same image (backend/Dockerfile) with
+# different commands. frontend is added by the M0 "frontend skeleton" item
+# (decided in the M0 Docker Compose plan, 2026-12-13).
 
 name: travelapp
+
+# Settings the backend, worker and beat read (backend/src/travelapp/core/config.py).
+x-backend-env: &backend-env
+  APP_ENV: ${APP_ENV:?set APP_ENV in .env}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  SITE_NAME: ${SITE_NAME:?set SITE_NAME in .env}
+  DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+  REDIS_URL: ${REDIS_URL:?set REDIS_URL in .env}
+  S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:?set S3_ENDPOINT_URL in .env}
+  S3_REGION: ${S3_REGION:?set S3_REGION in .env}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in .env}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
+  S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET in .env}
+  # Local development only: import the mounted source below instead of the
+  # copy baked into the image, so code changes apply without a rebuild.
+  PYTHONPATH: /app/src
+
+x-backend: &backend
+  build: ./backend
+  image: travelapp-backend:dev
+  environment: *backend-env
+  volumes:
+    - ./backend/src:/app/src:ro
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    s3:
+      condition: service_healthy
+  restart: unless-stopped
 
 # Image tags are pinned to the level that only brings bug and security fixes:
 # postgres 16 (PostgreSQL minor releases are fix-only), redis 8.12, seaweedfs 4.57.
@@ -92,6 +123,34 @@ services:
       retries: 20
       start_period: 10s
     restart: unless-stopped
+
+  backend:
+    <<: *backend
+    # API server. --reload restarts it when a file under src/ changes
+    # (local development only; production runs the image's default command).
+    command:
+      - uvicorn
+      - --factory
+      - travelapp.main:create_app
+      - --host=0.0.0.0
+      - --port=8000
+      - --no-access-log
+      - --reload
+      - --reload-dir=/app/src
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  worker:
+    <<: *backend
+    # Runs background tasks (photo processing from M2). No auto-reload:
+    # after changing task code run `docker compose restart worker`.
+    command: ["celery", "-A", "travelapp.workers.celery_app", "worker", "--concurrency=2"]
+
+  beat:
+    <<: *backend
+    # Puts scheduled tasks on the queue (cleanup jobs from M2). Its schedule
+    # state file lives in /tmp because the app user cannot write to /app.
+    command: ["celery", "-A", "travelapp.workers.celery_app", "beat", "--schedule=/tmp/celerybeat-schedule"]
 
 volumes:
   postgres-data:
