@@ -95,4 +95,4 @@
 | 2026-11-22 | 确定 ADR-0003～0009 | [#1](https://github.com/junhao-logan/travel-app/pull/1) | Celery、服务端 session、R2、Next.js、分阶段托管、Resend→SES、代码名 travelapp；品牌名待定（建议 M4 前） |
 | 2026-11-22 | 目录结构、`.env.example`、README 启动说明 | [#2](https://github.com/junhao-logan/travel-app/pull/2) | src 布局（`backend/src/travelapp`）；`.env.example` 只列代码读取的变量、标准变量名不加前缀；目标目录树见 architecture.md 第 8 节 |
 | 2026-12-13 | Docker Compose：postgres、redis、s3（SeaweedFS） | [#3](https://github.com/junhao-logan/travel-app/pull/3) | MinIO 镜像已下架，ADR-0010 改用 SeaweedFS；backend / worker / beat / frontend 随各自骨架加入 compose；端口只绑 127.0.0.1 |
-| 2026-12-13 | 后端骨架：分层目录、配置、JSON 日志、统一错误、request_id；backend / worker / beat 加入 compose | （PR 待开） | ADR-0011 uv、ADR-0012 structlog；生产环境用示例密码会拒绝启动；422 错误带 `details`；同步/异步数据库挪到 `/health` |
+| 2026-12-13 | 后端骨架：分层目录、配置、JSON 日志、统一错误、request_id；backend / worker / beat 加入 compose | [#4](https://github.com/junhao-logan/travel-app/pull/4) | ADR-0011 uv、ADR-0012 structlog；生产环境用示例密码会拒绝启动；422 错误带 `details`；同步/异步数据库挪到 `/health` |
