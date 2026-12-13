@@ -60,7 +60,7 @@ This starts the local services defined in [`compose.yaml`](compose.yaml). The fi
 | Service | What it is | From your machine |
 |---|---|---|
 | `postgres` | PostgreSQL 16 database | `127.0.0.1:5432` |
-| `redis` | Redis 8 (login sessions, task queue); password required | `127.0.0.1:6379` |
+| `redis` | Redis 8.12 (login sessions, task queue); password required | `127.0.0.1:6379` |
 | `s3` | SeaweedFS, an S3-compatible stand-in for Cloudflare R2 (ADR-0010); creates the `S3_BUCKET` bucket on first start | `http://127.0.0.1:8333` |
 
 Usernames and passwords are the ones in your `.env`. Ports are bound to `127.0.0.1`, so other devices on your network cannot reach them. Inside Docker, services reach each other by service name (`postgres`, `redis`, `s3`), which is what `.env` uses.
@@ -80,4 +80,4 @@ docker compose down -v         # remove containers AND all local data (fresh sta
 ```bash
 scripts/check-compose.sh
 ```
-Starts a separate copy of the stack (project `travelapp-check`, so your own data is untouched), checks that every service is healthy, that ports are bound to `127.0.0.1`, that passwords are enforced and that data survives a restart, then removes the copy. Needs `bash` and `curl`. Stop your own stack first (`docker compose down`), because both use the same ports.
+Starts a separate copy of the stack (project `travelapp-check`, so your own data is untouched), checks that every service is healthy, that ports are bound to `127.0.0.1`, that passwords are enforced and that data survives a restart, then removes the copy. Needs `bash` and `curl` 7.75 or newer. Stop your own stack first (`docker compose down`), because both use the same ports.

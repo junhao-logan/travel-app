@@ -16,6 +16,9 @@
 
 name: travelapp
 
+# Image tags are pinned to the level that only brings bug and security fixes:
+# postgres 16 (PostgreSQL minor releases are fix-only), redis 8.12, seaweedfs 4.57.
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -28,7 +31,10 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      # -h 127.0.0.1 checks the TCP listener. Without it pg_isready uses the
+      # socket, which already answers during first-run initialisation, before
+      # the real server accepts network connections.
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -37,7 +43,7 @@ services:
 
   redis:
     # Login sessions (ADR-0004) and the Celery queue (ADR-0003).
-    image: redis:8-alpine
+    image: redis:8.12-alpine
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
     # Password required, as in production. --appendonly keeps sessions and
@@ -66,11 +72,14 @@ services:
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
     # `mini` runs a single-node SeaweedFS with the S3 API on port 8333.
     # -bucket creates the media bucket on first start (no-op afterwards).
+    # -s3.autoCreateBucket=false: like R2, uploading to a bucket that does not
+    #   exist fails (NoSuchBucket), so a misspelt S3_BUCKET shows up locally.
     # -admin.ui=false: the admin web UI has no login by default; not needed.
     command:
       - mini
       - -dir=/data
       - -bucket=${S3_BUCKET:?set S3_BUCKET in .env}
+      - -s3.autoCreateBucket=false
       - -admin.ui=false
     ports:
       - "127.0.0.1:8333:8333"

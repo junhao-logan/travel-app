@@ -10,7 +10,7 @@
 #   scripts/check-compose.sh
 #   ENV_FILE=.env.example scripts/check-compose.sh   # e.g. in CI, without a .env
 #
-# Needs: bash, docker (with compose v2), curl. Stop your dev stack first
+# Needs: bash, docker (with compose v2), curl 7.75+ (for --aws-sigv4). Stop your dev stack first
 # (`docker compose down`), because both use the same localhost ports.
 set -euo pipefail
 
@@ -45,8 +45,13 @@ if [[ ! -f "$ENV_FILE" ]]; then
 fi
 
 # Read the env file as data (KEY=VALUE lines only), never execute it.
+# Strip Windows line endings and one pair of surrounding quotes, as Compose does.
 while IFS='=' read -r key value; do
   [[ "$key" =~ ^[A-Z_][A-Z0-9_]*$ ]] || continue
+  value="${value%$'\r'}"
+  if [[ "$value" =~ ^\"(.*)\"$ || "$value" =~ ^\'(.*)\'$ ]]; then
+    value="${BASH_REMATCH[1]}"
+  fi
   export "$key=$value"
 done < "$ENV_FILE"
 
@@ -63,6 +68,8 @@ s3() { # s3 ACCESS_KEY SECRET_KEY curl-args...
 echo "== Static checks"
 check "compose.yaml is valid" compose config -q
 check_not "compose.yaml contains no password literal" grep -q "dev_only_change_me" compose.yaml
+check_not "refuses to start without the password variables" \
+  env -i PATH="$PATH" HOME="${HOME:-/tmp}" docker compose -p "$PROJECT" --env-file /dev/null config -q
 
 echo "== Start (docker compose up --wait)"
 cleanup
@@ -108,8 +115,12 @@ check "can write a row" psql_as "$DATABASE_URL" "create table compose_check (v t
 echo "== Redis"
 redis_cli() { compose exec -T redis redis-cli --no-auth-warning "$@"; }
 if [[ "$(redis_cli -a "$REDIS_PASSWORD" ping)" == "PONG" ]]; then pass "PING with REDIS_PASSWORD"; else fail "PING with REDIS_PASSWORD"; fi
-if redis_cli ping 2>&1 | grep -q NOAUTH; then pass "rejects commands without password"; else fail "rejects commands without password"; fi
-if redis_cli -a wrong-password ping 2>&1 | grep -Eq 'WRONGPASS|NOAUTH'; then pass "rejects a wrong password"; else fail "rejects a wrong password"; fi
+# Capture output first: piping into `grep -q` under pipefail can fail at random
+# (grep exits early, the writer gets SIGPIPE).
+out=$(redis_cli ping 2>&1 || true)
+if grep -q NOAUTH <<<"$out"; then pass "rejects commands without password"; else fail "rejects commands without password"; fi
+out=$(redis_cli -a wrong-password ping 2>&1 || true)
+if grep -Eq 'WRONGPASS|NOAUTH' <<<"$out"; then pass "rejects a wrong password"; else fail "rejects a wrong password"; fi
 check "can write a key" redis_cli -a "$REDIS_PASSWORD" set compose_check kept
 
 echo "== Object storage (S3 API)"
@@ -123,6 +134,8 @@ fi
 check_not "rejects a wrong secret key" s3 "$S3_ACCESS_KEY_ID" wrong-secret "$S3_LOCAL/$S3_BUCKET/compose-check.txt"
 check_not "rejects anonymous reads" curl -sS --fail --max-time 10 "$S3_LOCAL/$S3_BUCKET/compose-check.txt"
 check_not "rejects anonymous uploads" curl -sS --fail --max-time 10 -X PUT --data-binary "x" "$S3_LOCAL/$S3_BUCKET/anon.txt"
+check_not "does not auto-create a missing bucket on upload (like R2)" \
+  s3 "$S3_ACCESS_KEY_ID" "$S3_SECRET_ACCESS_KEY" -X PUT --data-binary "x" "$S3_LOCAL/no-such-bucket-check/x.txt"
 
 echo "== Data survives a restart (down without -v, then up)"
 compose down >/dev/null 2>&1

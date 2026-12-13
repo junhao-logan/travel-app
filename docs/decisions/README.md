@@ -32,7 +32,7 @@
 | 0002 | 图片处理异步化 + 状态机 | 已采纳 |
 | 0003 | 异步任务框架：Celery | 已采纳 |
 | 0004 | 认证方式：服务端 session + httpOnly cookie | 已采纳 |
-| 0005 | 线上对象存储：Cloudflare R2 | 已采纳 |
+| 0005 | 线上对象存储：Cloudflare R2（其中"本地用 MinIO"已由 0010 改为 SeaweedFS） | 已采纳 |
 | 0006 | 前端框架：Next.js | 已采纳 |
 | 0007 | 部署平台：分阶段（Beta VPS → Render → AWS） | 已采纳 |
 | 0008 | 事务邮件服务：Beta Resend → 量大后 AWS SES | 已采纳 |
